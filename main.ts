@@ -41,10 +41,9 @@ function invertMoves(moves: number[]): number[] {
   return moves.slice().reverse().map((m) => ((m / 3) | 0) * 3 + invPow[m % 3]);
 }
 
-initTables();
-for (const id of readdirSync(I).sort()) {
-  const cube = Cube.fromFacelets(readFileSync(join(I, id, 'cube.txt'), 'utf8').trim());
-  if (cube === null) throw new Error(`${id}/cube.txt names no cube`);
+/** Solve one cube: bank a first solution of at most 22 moves, then improve it
+ *  under the node budget, also from the inverse cube, and keep the shortest. */
+function solveCube(cube: Cube): number[] | null {
   let best: number[] | null = solve(cube, { maxLength: 22, first: true }).moves;
   const improve = (cand: number[] | null) => {
     if (cand !== null && (best === null || cand.length < best.length)) best = cand;
@@ -52,6 +51,14 @@ for (const id of readdirSync(I).sort()) {
   improve(solve(cube, { maxLength: 21, nodes: NODES_PER_VIEW }).moves);
   const invSol = solve(invertCube(cube), { maxLength: 21, nodes: NODES_PER_VIEW }).moves;
   if (invSol !== null) improve(invertMoves(invSol));
+  return best;
+}
+
+initTables();
+for (const id of readdirSync(I).sort()) {
+  const cube = Cube.fromFacelets(readFileSync(join(I, id, 'cube.txt'), 'utf8').trim());
+  if (cube === null) throw new Error(`${id}/cube.txt names no cube`);
+  const best = solveCube(cube);
   if (best === null) throw new Error(`${id}: no solution found`);
   mkdirSync(join(O, id), { recursive: true });
   writeFileSync(join(O, id, 'solution.txt'), best.map(moveName).join(' ') + '\n');
